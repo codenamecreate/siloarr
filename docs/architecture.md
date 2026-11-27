@@ -85,6 +85,10 @@ Keep calendar fetching on-demand unless you introduce a shared cache with clear 
 
 That requires a new host capability (for example an external calendar provider) and changes in [silo-server](https://github.com/Silo-Server/silo-server). This plugin is intentionally scoped to the supported `http_routes.v1` app surface until such a contract exists.
 
+### SDK capability map
+
+For a full list of plugin capability families, `RuntimeHost` RPCs, host events, native UI limits (Calendar / Apple TV), and *arr-oriented feature ideas that stay within the contract, see [sdk-capabilities.md](sdk-capabilities.md).
+
 ## Build and SDK version
 
 Pin [`github.com/Silo-Server/silo-plugin-sdk`](https://github.com/Silo-Server/silo-plugin-sdk) in `go.mod` (currently **v0.35.0**). Release builds should set `GOWORK=off` and consume tagged SDK versions, not local `go.work` overrides.

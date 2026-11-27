@@ -116,6 +116,7 @@ Response shape:
 | `internal/httpapi` | Plugin page + JSON handler |
 | `internal/checks` | Settings connectivity tests |
 | `docs/architecture.md` | Deeper design and extension guide |
+| `docs/sdk-capabilities.md` | What the Silo plugin SDK allows (and does not) — for planning features |
 
 ## Development
 
@@ -126,7 +127,7 @@ go vet ./...
 
 ## Extending
 
-See [docs/architecture.md](docs/architecture.md) for adding Lidarr (or other *arr apps), new capabilities, and SDK conventions.
+See [docs/architecture.md](docs/architecture.md) for adding Lidarr (or other *arr apps) and in-repo structure. For **what Silo plugins can and cannot do** (calendar, watchlist, RuntimeHost, other capabilities), see [docs/sdk-capabilities.md](docs/sdk-capabilities.md).
 
 ## License
 
