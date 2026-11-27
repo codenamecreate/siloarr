@@ -1,0 +1,102 @@
+name: Build plugin binaries
+
+# Produces per-platform Silo plugin executables. Upload the artifact that
+# matches your Silo host (most Docker installs: plugin-linux-amd64).
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+            artifact: plugin-linux-amd64
+          - goos: linux
+            goarch: arm64
+            artifact: plugin-linux-arm64
+          - goos: darwin
+            goarch: arm64
+            artifact: plugin-darwin-arm64
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Resolve version
+        id: version
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "value=$(git describe --tags --always 2>/dev/null | sed 's/^v//')" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: "0"
+          GOWORK: "off"
+        run: |
+          go build -trimpath \
+            -ldflags="-s -w -X main.version=${{ steps.version.outputs.value }}" \
+            -o plugin .
+
+      - name: Verify manifest (linux amd64)
+        if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
+        run: |
+          ./plugin manifest > /tmp/manifest.json
+          grep -q '"pluginId": "siloarr.arr"' /tmp/manifest.json
+          grep -q '"checksum"' /tmp/manifest.json
+
+      - name: Upload binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: plugin
+          if-no-files-found: error
+          retention-days: 90
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Rename release assets
+        run: |
+          mv release/plugin-linux-amd64/plugin release/siloarr-linux-amd64 2>/dev/null || true
+          mv release/plugin-linux-arm64/plugin release/siloarr-linux-arm64 2>/dev/null || true
+          mv release/plugin-darwin-arm64/plugin release/siloarr-darwin-arm64 2>/dev/null || true
+          ls -la release/
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release/siloarr-linux-amd64
+            release/siloarr-linux-arm64
+            release/siloarr-darwin-arm64

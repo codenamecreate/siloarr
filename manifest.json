@@ -1,0 +1,173 @@
+{
+  "plugin_id": "siloarr.arr",
+  "version": "0.1.0",
+  "checksum": "__CHECKSUM__",
+  "silo_api_version": "v1",
+  "category": "Media",
+  "metadata": {
+    "configuration_check": true
+  },
+  "presentation": {
+    "display_name": "Arr Calendar",
+    "summary": "Show upcoming TV episodes and movies from Sonarr and Radarr inside Silo.",
+    "description_markdown": "Connects to Sonarr and Radarr with API keys and aggregates their release calendars into a single view under **Apps**. Silo’s built-in library calendar is unchanged; this plugin adds a dedicated Arr calendar for everything your *arr instances are tracking.",
+    "setup_markdown": "1. Install the plugin binary for your server OS.\n2. Open plugin settings and enter each Sonarr/Radarr base URL and API key (Settings → General in each app).\n3. Enable the services you use and set how many days ahead to show.\n4. Use **Check Connection**, then open **Apps → Arr Calendar** in the Silo UI.",
+    "homepage_url": "https://github.com/codenamefez/siloarr",
+    "source_url": "https://github.com/codenamefez/siloarr",
+    "support_url": "https://github.com/codenamefez/siloarr/issues",
+    "changelog_url": "https://github.com/codenamefez/siloarr/releases",
+    "publisher_name": "codenamefez",
+    "publisher_url": "https://github.com/codenamefez",
+    "license_spdx": "MIT"
+  },
+  "supported_platforms": [
+    { "os": "linux", "arch": "amd64" },
+    { "os": "linux", "arch": "arm64" },
+    { "os": "darwin", "arch": "arm64" }
+  ],
+  "capabilities": [
+    {
+      "type": "http_routes.v1",
+      "id": "calendar",
+      "display_name": "Arr calendar",
+      "description": "User-facing calendar page and JSON API backed by Sonarr and Radarr."
+    }
+  ],
+  "global_config_schema": [
+    {
+      "key": "sonarr",
+      "title": "Sonarr",
+      "json_schema": "{\"type\":\"object\",\"properties\":{\"enabled\":{\"type\":\"boolean\"},\"display_name\":{\"type\":\"string\"},\"base_url\":{\"type\":\"string\"},\"api_key\":{\"type\":\"string\"}},\"additionalProperties\":false}",
+      "admin_form": {
+        "submit_label": "Save",
+        "sections": [
+          {
+            "key": "sonarr",
+            "title": "Sonarr",
+            "field_keys": ["enabled", "display_name", "base_url", "api_key"]
+          }
+        ],
+        "fields": [
+          {
+            "key": "enabled",
+            "label": "Enable Sonarr",
+            "control": "ADMIN_FORM_CONTROL_SWITCH",
+            "default_value": false
+          },
+          {
+            "key": "display_name",
+            "label": "Display name",
+            "description": "Label shown on calendar entries from this instance.",
+            "control": "ADMIN_FORM_CONTROL_TEXT",
+            "default_value": "Sonarr",
+            "show_when": [{ "field": "enabled", "equals": ["true"] }]
+          },
+          {
+            "key": "base_url",
+            "label": "Base URL",
+            "description": "Example: http://sonarr:8989",
+            "control": "ADMIN_FORM_CONTROL_TEXT",
+            "required": true,
+            "show_when": [{ "field": "enabled", "equals": ["true"] }]
+          },
+          {
+            "key": "api_key",
+            "label": "API key",
+            "control": "ADMIN_FORM_CONTROL_PASSWORD",
+            "secret": true,
+            "required": true,
+            "show_when": [{ "field": "enabled", "equals": ["true"] }]
+          }
+        ]
+      }
+    },
+    {
+      "key": "radarr",
+      "title": "Radarr",
+      "json_schema": "{\"type\":\"object\",\"properties\":{\"enabled\":{\"type\":\"boolean\"},\"display_name\":{\"type\":\"string\"},\"base_url\":{\"type\":\"string\"},\"api_key\":{\"type\":\"string\"}},\"additionalProperties\":false}",
+      "admin_form": {
+        "submit_label": "Save",
+        "sections": [
+          {
+            "key": "radarr",
+            "title": "Radarr",
+            "field_keys": ["enabled", "display_name", "base_url", "api_key"]
+          }
+        ],
+        "fields": [
+          {
+            "key": "enabled",
+            "label": "Enable Radarr",
+            "control": "ADMIN_FORM_CONTROL_SWITCH",
+            "default_value": false
+          },
+          {
+            "key": "display_name",
+            "label": "Display name",
+            "control": "ADMIN_FORM_CONTROL_TEXT",
+            "default_value": "Radarr",
+            "show_when": [{ "field": "enabled", "equals": ["true"] }]
+          },
+          {
+            "key": "base_url",
+            "label": "Base URL",
+            "description": "Example: http://radarr:7878",
+            "control": "ADMIN_FORM_CONTROL_TEXT",
+            "required": true,
+            "show_when": [{ "field": "enabled", "equals": ["true"] }]
+          },
+          {
+            "key": "api_key",
+            "label": "API key",
+            "control": "ADMIN_FORM_CONTROL_PASSWORD",
+            "secret": true,
+            "required": true,
+            "show_when": [{ "field": "enabled", "equals": ["true"] }]
+          }
+        ]
+      }
+    },
+    {
+      "key": "options",
+      "title": "Calendar options",
+      "json_schema": "{\"type\":\"object\",\"properties\":{\"horizon_days\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":90},\"include_unmonitored\":{\"type\":\"boolean\"}},\"additionalProperties\":false}",
+      "admin_form": {
+        "submit_label": "Save",
+        "fields": [
+          {
+            "key": "horizon_days",
+            "label": "Days ahead",
+            "description": "How far into the future to load (max 90).",
+            "control": "ADMIN_FORM_CONTROL_NUMBER",
+            "default_value": 14,
+            "validation": { "has_min": true, "min": 1, "has_max": true, "max": 90 }
+          },
+          {
+            "key": "include_unmonitored",
+            "label": "Include unmonitored",
+            "description": "Pass unmonitored=true to the *arr calendar APIs.",
+            "control": "ADMIN_FORM_CONTROL_SWITCH",
+            "default_value": false
+          }
+        ]
+      }
+    }
+  ],
+  "http_routes": [
+    {
+      "id": "calendar-api",
+      "method": "GET",
+      "path": "/api/calendar",
+      "access": "authenticated"
+    },
+    {
+      "id": "calendar-page",
+      "method": "GET",
+      "path": "/*",
+      "access": "authenticated",
+      "navigable": true,
+      "navigation_label": "Arr Calendar",
+      "navigation_kind": "user"
+    }
+  ]
+}
