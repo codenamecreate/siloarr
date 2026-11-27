@@ -6,7 +6,7 @@ This document describes how the **siloarr** Silo plugin is structured, how it ta
 
 Silo plugins are Go binaries that expose one or more **capabilities** over gRPC. The host starts the binary, sends configuration, and proxies HTTP for `http_routes.v1`.
 
-Silo’s built-in **Calendar** (`GET /api/v1/calendar`) only shows air dates already stored in the Silo catalog. There is no plugin API to inject external rows into that view. This plugin therefore adds a dedicated **Arr Calendar** app under **Apps → Arr Calendar**, which loads live data from your *arr instances.
+Silo’s built-in **Calendar** (`GET /api/v1/calendar`) only shows air dates already stored in the Silo catalog. There is no plugin API to inject external rows into that view. This plugin therefore adds **Siloarr** under **Apps → Siloarr**, which loads live data from your *arr instances.
 
 ```
 Viewer → Silo web app → /api/v1/plugins/{id}/… → plugin HttpRoutes.Handle
@@ -48,8 +48,8 @@ Calendar merging lives in [`internal/calendar`](../internal/calendar/service.go)
 
 | Route | Access | Behaviour |
 |-------|--------|-----------|
-| `GET /` | authenticated, navigable | Embedded HTML; fetches `api/calendar` |
-| `GET /api/calendar` | authenticated | JSON `{ "events": [...], "errors": [...] }` |
+| `GET /` | authenticated, navigable | Embedded HTML (monthly calendar / list toggle) with an in-page Silo nav rail so users can return to the main UI (Silo opens plugin routes as a full document, not inside the React shell) |
+| `GET /api/calendar` | authenticated | JSON `{ "events": [...], "errors": [...] }` (items include `status`, `arr_url`) |
 
 Query parameters: `start` and `end` (`YYYY-MM-DD`). Omitted values use today through `horizon_days`.
 

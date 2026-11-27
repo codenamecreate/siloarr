@@ -27,8 +27,12 @@ func TestSonarrFetchCalendar(t *testing.T) {
 			"airDateUtc": "` + air.Format(time.RFC3339Nano) + `",
 			"hasFile": false,
 			"monitored": true,
+			"id": 42,
+			"seriesId": 7,
 			"series": {
+				"id": 7,
 				"title": "Test Show",
+				"titleSlug": "test-show",
 				"images": [{"coverType": "poster", "remoteUrl": "https://example.com/poster.jpg"}]
 			}
 		}]`))
@@ -60,5 +64,11 @@ func TestSonarrFetchCalendar(t *testing.T) {
 	}
 	if items[0].PosterURL == "" {
 		t.Fatal("expected poster url")
+	}
+	if items[0].Status != StatusMissing {
+		t.Fatalf("status: %s", items[0].Status)
+	}
+	if items[0].ArrURL != srv.URL+"/series/test-show" {
+		t.Fatalf("arr url: %s", items[0].ArrURL)
 	}
 }

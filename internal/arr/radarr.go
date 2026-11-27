@@ -20,7 +20,9 @@ func (r *Radarr) Name() string {
 }
 
 type radarrMovie struct {
+	ID              int             `json:"id"`
 	Title           string          `json:"title"`
+	TitleSlug       string          `json:"titleSlug"`
 	InCinemas       *time.Time      `json:"inCinemas"`
 	PhysicalRelease *time.Time      `json:"physicalRelease"`
 	DigitalRelease  *time.Time      `json:"digitalRelease"`
@@ -52,7 +54,11 @@ func (r *Radarr) FetchCalendar(ctx context.Context, start, end time.Time, includ
 			AirDate:   air.UTC().Format("2006-01-02"),
 			Monitored: m.Monitored,
 			HasFile:   m.HasFile,
+			Status:    StatusLabel(m.Monitored, m.HasFile),
 			Source:    r.Name(),
+			ArrApp:    "radarr",
+			ArrURL:    RadarrMovieURL(r.inst.BaseURL, m.TitleSlug, m.ID),
+			MovieID:   m.ID,
 			PosterURL: pickPoster(m.Images),
 		})
 	}

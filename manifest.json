@@ -8,10 +8,10 @@
     "configuration_check": true
   },
   "presentation": {
-    "display_name": "Arr Calendar",
+    "display_name": "Siloarr",
     "summary": "Show upcoming TV episodes and movies from Sonarr and Radarr inside Silo.",
-    "description_markdown": "Connects to Sonarr and Radarr with API keys and aggregates their release calendars into a single view under **Apps**. Silo’s built-in library calendar is unchanged; this plugin adds a dedicated Arr calendar for everything your *arr instances are tracking.",
-    "setup_markdown": "1. Install the plugin binary for your server OS.\n2. Open plugin settings and enter each Sonarr/Radarr base URL and API key (Settings → General in each app).\n3. Enable the services you use and set how many days ahead to show.\n4. Use **Check Connection**, then open **Apps → Arr Calendar** in the Silo UI.",
+    "description_markdown": "Connects to Sonarr and Radarr with API keys and aggregates their release calendars into a single view under **Apps**. Silo’s built-in library calendar is unchanged; **Siloarr** shows everything your *arr instances are tracking.",
+    "setup_markdown": "1. Install the plugin binary for your server OS.\n2. Open plugin settings and enter each Sonarr/Radarr base URL and API key (Settings → General in each app).\n3. Enable the services you use and set how many days ahead to show.\n4. Use **Check Connection**, then open **Apps → Siloarr** in the Silo UI.",
     "homepage_url": "https://github.com/codenamefez/siloarr",
     "source_url": "https://github.com/codenamefez/siloarr",
     "support_url": "https://github.com/codenamefez/siloarr/issues",
@@ -29,8 +29,8 @@
     {
       "type": "http_routes.v1",
       "id": "calendar",
-      "display_name": "Arr calendar",
-      "description": "User-facing calendar page and JSON API backed by Sonarr and Radarr."
+      "display_name": "Siloarr",
+      "description": "User-facing calendar and list views backed by Sonarr and Radarr."
     }
   ],
   "global_config_schema": [
@@ -166,7 +166,7 @@
       "path": "/*",
       "access": "authenticated",
       "navigable": true,
-      "navigation_label": "Arr Calendar",
+      "navigation_label": "Siloarr",
       "navigation_kind": "user"
     }
   ]

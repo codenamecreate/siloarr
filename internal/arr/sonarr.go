@@ -20,11 +20,15 @@ func (s *Sonarr) Name() string {
 }
 
 type sonarrSeries struct {
-	Title  string           `json:"title"`
-	Images []imageResource  `json:"images"`
+	ID        int              `json:"id"`
+	Title     string           `json:"title"`
+	TitleSlug string           `json:"titleSlug"`
+	Images    []imageResource  `json:"images"`
 }
 
 type sonarrEpisode struct {
+	ID            int           `json:"id"`
+	SeriesID      int           `json:"seriesId"`
 	Title         string        `json:"title"`
 	SeasonNumber  int           `json:"seasonNumber"`
 	EpisodeNumber int           `json:"episodeNumber"`
@@ -51,9 +55,16 @@ func (s *Sonarr) FetchCalendar(ctx context.Context, start, end time.Time, includ
 		}
 		seriesTitle := ""
 		var poster string
+		var seriesID int
+		var titleSlug string
 		if ep.Series != nil {
 			seriesTitle = ep.Series.Title
 			poster = pickPoster(ep.Series.Images)
+			seriesID = ep.Series.ID
+			titleSlug = ep.Series.TitleSlug
+		}
+		if seriesID == 0 {
+			seriesID = ep.SeriesID
 		}
 		title := seriesTitle
 		if title == "" {
@@ -72,7 +83,12 @@ func (s *Sonarr) FetchCalendar(ctx context.Context, start, end time.Time, includ
 			AirDate:       ep.AirDateUtc.UTC().Format("2006-01-02"),
 			Monitored:     ep.Monitored,
 			HasFile:       ep.HasFile,
+			Status:        StatusLabel(ep.Monitored, ep.HasFile),
 			Source:        s.Name(),
+			ArrApp:        "sonarr",
+			ArrURL:        SonarrSeriesURL(s.inst.BaseURL, titleSlug, seriesID),
+			SeriesID:      seriesID,
+			EpisodeID:     ep.ID,
 			PosterURL:     poster,
 		})
 	}

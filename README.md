@@ -2,13 +2,14 @@
 
 Silo Server plugin that shows upcoming TV episodes and movies from **Sonarr** and **Radarr** in a dedicated calendar inside the Silo app.
 
-Silo’s main library calendar only reflects metadata already in your catalog. This plugin reads each *arr instance’s own calendar API and presents a combined view under **Apps → Arr Calendar**.
+Silo’s main library calendar only reflects metadata already in your catalog. This plugin reads each *arr instance’s own calendar API and presents a combined view under **Apps → Siloarr**.
 
 ## Features
 
 - Sonarr and Radarr support with per-instance URL, display name, and API key
 - Configurable horizon (1–90 days) and optional unmonitored titles
 - Partial failure: one down instance does not hide the other
+- Monthly calendar grid or day-grouped list view, status badges, and links into Sonarr/Radarr
 - Admin **Check Connection** (`/api/v3/system/status`)
 - Extensible `arr.Source` registry for more *arr apps later
 
@@ -67,7 +68,7 @@ Inspect the manifest (checksum is computed from the binary you built):
    - Paste API keys
    - Adjust **Days ahead** and **Include unmonitored** as needed
 3. Click **Check Connection**
-4. In the Silo UI, open **Apps → Arr Calendar**
+4. In the Silo UI, open **Apps → Siloarr**
 
 ## JSON API
 

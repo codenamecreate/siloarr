@@ -102,7 +102,6 @@ func (s *Store) Apply(entries []*pluginv1.ConfigEntry) error {
 	if next.Radarr.DisplayName == "" {
 		next.Radarr.DisplayName = "Radarr"
 	}
-
 	s.mu.Lock()
 	s.settings = next
 	s.mu.Unlock()

@@ -19,19 +19,23 @@ type Server struct {
 }
 
 func (s *Server) Handle(ctx context.Context, req *pluginv1.HandleHTTPRequest) (*pluginv1.HandleHTTPResponse, error) {
-	if req.GetMethod() != http.MethodGet {
-		return textResponse(http.StatusMethodNotAllowed, "method not allowed"), nil
-	}
-
 	path := req.GetPath()
 	if path == "" {
 		path = "/"
 	}
 
-	if path == "/api/calendar" || strings.HasPrefix(path, "/api/calendar/") {
+	switch {
+	case path == "/api/calendar" || strings.HasPrefix(path, "/api/calendar/"):
+		if req.GetMethod() != http.MethodGet {
+			return textResponse(http.StatusMethodNotAllowed, "method not allowed"), nil
+		}
 		return s.handleCalendarAPI(ctx, req)
+	default:
+		if req.GetMethod() != http.MethodGet {
+			return textResponse(http.StatusMethodNotAllowed, "method not allowed"), nil
+		}
+		return htmlResponse(http.StatusOK, calendarPageHTML()), nil
 	}
-	return htmlResponse(http.StatusOK, calendarPageHTML()), nil
 }
 
 func (s *Server) handleCalendarAPI(ctx context.Context, req *pluginv1.HandleHTTPRequest) (*pluginv1.HandleHTTPResponse, error) {
