@@ -2,9 +2,10 @@ package arr
 
 // ItemStatus is a normalized download/monitoring label for UI.
 const (
-	StatusDownloaded  = "downloaded"
-	StatusMissing     = "missing"
-	StatusUnmonitored = "unmonitored"
+	StatusDownloaded   = "downloaded"
+	StatusMissing      = "missing"
+	StatusUnmonitored  = "unmonitored"
+	StatusDownloading  = "downloading"
 )
 
 // StatusLabel returns a stable status string for calendar rows.

@@ -10,8 +10,8 @@ import (
 	"github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1"
 	"google.golang.org/protobuf/types/known/structpb"
 
-	"github.com/codenamefez/siloarr/internal/arr"
-	"github.com/codenamefez/siloarr/internal/config"
+	"github.com/codenamecreate/siloarr/internal/arr"
+	"github.com/codenamecreate/siloarr/internal/config"
 )
 
 func TestServiceFetchMergesSources(t *testing.T) {

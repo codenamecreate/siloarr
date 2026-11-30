@@ -25,9 +25,76 @@ func NewClient() *Client {
 	}
 }
 
-// GetCalendar calls GET /api/v3/calendar for Sonarr or Radarr.
-func (c *Client) GetCalendar(ctx context.Context, baseURL, apiKey string, start, end time.Time, includeUnmonitored bool, includeSeries bool) ([]byte, error) {
-	endpoint, err := url.Parse(strings.TrimRight(baseURL, "/") + "/api/v3/calendar")
+// GetPath performs GET with API key and returns body + status code.
+func (c *Client) GetPath(ctx context.Context, baseURL, apiKey, path string) ([]byte, int, error) {
+	endpoint := strings.TrimRight(baseURL, "/") + path
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, 0, err
+	}
+	req.Header.Set("X-Api-Key", apiKey)
+	req.Header.Set("Accept", "application/json")
+
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
+	if err != nil {
+		return nil, resp.StatusCode, err
+	}
+	return body, resp.StatusCode, nil
+}
+
+// GetJSON performs GET and unmarshals JSON on 2xx.
+func (c *Client) GetJSON(ctx context.Context, baseURL, apiKey, path string, dest any) error {
+	body, code, err := c.GetPath(ctx, baseURL, apiKey, path)
+	if err != nil {
+		return err
+	}
+	if code < 200 || code >= 300 {
+		return fmt.Errorf("HTTP %d: %s", code, strings.TrimSpace(string(body)))
+	}
+	if err := json.Unmarshal(body, dest); err != nil {
+		return fmt.Errorf("parse response: %w", err)
+	}
+	return nil
+}
+
+// GetMediaCover proxies GET /api/v3/mediacover/...
+func (c *Client) GetMediaCover(ctx context.Context, baseURL, apiKey, coverPath string) ([]byte, string, int, error) {
+	path := strings.TrimPrefix(coverPath, "/")
+	if !strings.HasPrefix(path, "api/") {
+		path = "api/v3/mediacover/" + path
+	}
+	endpoint := strings.TrimRight(baseURL, "/") + "/" + path
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, "", 0, err
+	}
+	req.Header.Set("X-Api-Key", apiKey)
+
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return nil, "", 0, err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if err != nil {
+		return nil, "", resp.StatusCode, err
+	}
+	ct := resp.Header.Get("Content-Type")
+	if ct == "" {
+		ct = "application/octet-stream"
+	}
+	return body, ct, resp.StatusCode, nil
+}
+
+// GetCalendar calls the Sonarr or Radarr calendar endpoint.
+func (c *Client) GetCalendar(ctx context.Context, baseURL, apiKey string, apiPrefix string, start, end time.Time, includeUnmonitored, includeSeries bool, sonarrV5 bool) ([]byte, error) {
+	endpoint, err := url.Parse(strings.TrimRight(baseURL, "/") + apiPrefix + "/calendar")
 	if err != nil {
 		return nil, fmt.Errorf("parse base URL: %w", err)
 	}
@@ -36,53 +103,62 @@ func (c *Client) GetCalendar(ctx context.Context, baseURL, apiKey string, start,
 	q.Set("end", end.UTC().Format(time.RFC3339))
 	q.Set("unmonitored", fmt.Sprintf("%t", includeUnmonitored))
 	if includeSeries {
-		q.Set("includeSeries", "true")
+		if sonarrV5 {
+			q.Set("includeSubresources", "true")
+		} else {
+			q.Set("includeSeries", "true")
+		}
 	}
-	endpoint.RawQuery = q.Encode()
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint.String(), nil)
+	fullPath := apiPrefix + "/calendar?" + q.Encode()
+	body, code, err := c.GetPath(ctx, baseURL, apiKey, fullPath)
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("X-Api-Key", apiKey)
-	req.Header.Set("Accept", "application/json")
-
-	resp, err := c.HTTP.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
-	if err != nil {
-		return nil, err
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	if code < 200 || code >= 300 {
+		return nil, fmt.Errorf("HTTP %d: %s", code, strings.TrimSpace(string(body)))
 	}
 	return body, nil
 }
 
-// Ping calls GET /api/v3/system/status.
-func (c *Client) Ping(ctx context.Context, baseURL, apiKey string) error {
-	endpoint := strings.TrimRight(baseURL, "/") + "/api/v3/system/status"
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
-	if err != nil {
-		return err
+// QueuePage fetches queue records.
+func (c *Client) GetQueue(ctx context.Context, baseURL, apiKey, apiPrefix string) ([]QueueRecord, error) {
+	var out queueResponse
+	path := apiPrefix + "/queue?page=1&pageSize=100&includeUnknownSeriesItems=true&includeMovie=true"
+	if err := c.GetJSON(ctx, baseURL, apiKey, path, &out); err != nil {
+		return nil, err
 	}
-	req.Header.Set("X-Api-Key", apiKey)
-	req.Header.Set("Accept", "application/json")
+	return out.Records, nil
+}
 
-	resp, err := c.HTTP.Do(req)
-	if err != nil {
-		return err
+// QueueStatus fetches queue status summary.
+func (c *Client) GetQueueStatus(ctx context.Context, baseURL, apiKey, apiPrefix string) (QueueStatus, error) {
+	var st QueueStatus
+	if err := c.GetJSON(ctx, baseURL, apiKey, apiPrefix+"/queue/status", &st); err != nil {
+		return QueueStatus{}, err
 	}
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	return st, nil
+}
+
+// GetWantedMissing fetches monitored missing items.
+func (c *Client) GetWantedMissing(ctx context.Context, baseURL, apiKey, apiPrefix string, page int) (WantedPage, error) {
+	if page <= 0 {
+		page = 1
 	}
-	return nil
+	var out WantedPage
+	path := fmt.Sprintf("%s/wanted/missing?page=%d&pageSize=100&monitored=true", apiPrefix, page)
+	if err := c.GetJSON(ctx, baseURL, apiKey, path, &out); err != nil {
+		return WantedPage{}, err
+	}
+	return out, nil
+}
+
+// GetHealth fetches health checks.
+func (c *Client) GetHealth(ctx context.Context, baseURL, apiKey, apiPrefix string) ([]HealthIssue, error) {
+	var issues []HealthIssue
+	if err := c.GetJSON(ctx, baseURL, apiKey, apiPrefix+"/health", &issues); err != nil {
+		return nil, err
+	}
+	return issues, nil
 }
 
 // DecodeJSON unmarshals a JSON array into dest.

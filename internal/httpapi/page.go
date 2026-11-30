@@ -108,6 +108,17 @@ func calendarPageHTML() string {
     .badge-status-downloaded { background: #1e4620; color: #b7e4b8; }
     .badge-status-missing { background: #4a3f1a; color: #f5e6a8; }
     .badge-status-unmonitored { background: #2d333b; color: #9aa0a6; }
+    .badge-status-downloading { background: #1a3a4a; color: #8fd3f4; }
+    .badge-silo { background: #2b3d6b; color: #c5d4ff; }
+    .badge-release { background: #332b1a; color: #f0d48a; }
+    .filter-bar { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .75rem; }
+    .filter-bar button { border: 1px solid #3c4043; background: #1a1d23; color: #bdc1c6; border-radius: 999px; padding: .25rem .6rem; font-size: .75rem; cursor: pointer; }
+    .filter-bar button.active { background: #394457; color: #fff; }
+    .tabs { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: 1rem; }
+    .tabs button { border: 1px solid #3c4043; background: #12151a; color: #bdc1c6; border-radius: .35rem; padding: .4rem .75rem; font-size: .82rem; cursor: pointer; }
+    .tabs button.active { background: #2a3140; color: #fff; font-weight: 600; }
+    .health-ok { color: #6fbf73; }
+    .health-bad { color: #f5c2c7; }
     .empty { color: #9aa0a6; font-size: .9rem; }
     #status { font-size: .8rem; color: #9aa0a6; margin-bottom: .75rem; }
     .month-nav { display: none; align-items: center; gap: .5rem; margin-left: auto; }
@@ -155,10 +166,27 @@ func calendarPageHTML() string {
   <div class="wrap">
     <h1>Siloarr</h1>
     <p class="sub">Upcoming episodes and movies from Sonarr and Radarr. Click a row to open it in the matching *arr app.</p>
-    <div class="toolbar">
+    <div class="tabs" role="tablist" aria-label="Pages">
+      <button type="button" class="active" data-tab="calendar" id="tab-calendar">Calendar</button>
+      <button type="button" data-tab="downloads" id="tab-downloads">Downloads</button>
+      <button type="button" data-tab="wanted" id="tab-wanted">Missing</button>
+      <button type="button" data-tab="health" id="tab-health">Health</button>
+      <button type="button" data-tab="prowlarr" id="tab-prowlarr">Prowlarr</button>
+      <button type="button" data-tab="digest" id="tab-digest">Digest</button>
+    </div>
+    <div class="toolbar" id="toolbar-calendar">
       <div class="toggle" role="group" aria-label="View mode">
         <button type="button" id="view-calendar" class="active">Calendar</button>
         <button type="button" id="view-list">List</button>
+      </div>
+      <div class="filter-bar" id="filter-bar">
+        <button type="button" data-filter="kind" data-value="all" class="active">All</button>
+        <button type="button" data-filter="kind" data-value="episode">TV</button>
+        <button type="button" data-filter="kind" data-value="movie">Movies</button>
+        <button type="button" data-filter="status" data-value="downloaded">Downloaded</button>
+        <button type="button" data-filter="status" data-value="missing">Missing</button>
+        <button type="button" data-filter="status" data-value="downloading">Downloading</button>
+        <button type="button" data-filter="status" data-value="unmonitored">Unmonitored</button>
       </div>
       <div class="month-nav" aria-label="Month">
         <button type="button" id="month-prev" title="Previous month">←</button>
@@ -220,11 +248,35 @@ func calendarPageHTML() string {
       const name = item.source || (app === 'radarr' ? 'Radarr' : 'Sonarr');
       return '<span class="source-tag app-' + esc(app) + '">' + arrIconSVG(app) + '<span>' + esc(name) + '</span></span>';
     }
+    function posterSrc(item) {
+      return item.poster_proxy || item.poster_url || '';
+    }
     function statusBadge(item) {
-      const label = { downloaded: 'Downloaded', missing: 'Missing', unmonitored: 'Unmonitored' }[item.status] || item.status || '';
+      const label = { downloaded: 'Downloaded', missing: 'Missing', unmonitored: 'Unmonitored', downloading: 'Downloading' }[item.status] || item.status || '';
       if (!label) return '';
       const cls = 'badge badge-status-' + (item.status || 'missing');
-      return '<span class="' + esc(cls) + '">' + esc(label) + '</span>';
+      let extra = '';
+      if (item.release_type) extra += '<span class="badge badge-release">' + esc(item.release_type) + '</span>';
+      if (item.in_library && item.silo_url) {
+        extra += '<a class="badge badge-silo" href="' + esc(item.silo_url) + '">In Silo</a>';
+      } else if (item.in_library) {
+        extra += '<span class="badge badge-silo">In Silo</span>';
+      }
+      if (item.downloading && item.download_percent > 0) {
+        extra += '<span class="badge badge-status-downloading">' + Math.round(item.download_percent) + '%</span>';
+      }
+      return extra + '<span class="' + esc(cls) + '">' + esc(label) + '</span>';
+    }
+    const filters = { kind: 'all', status: null };
+    function passesFilters(item) {
+      if (filters.kind !== 'all' && item.kind !== filters.kind) return false;
+      if (filters.status && item.status !== filters.status) return false;
+      return true;
+    }
+    function filterEvents(events) {
+      return (events || []).map(function (day) {
+        return { date: day.date, items: (day.items || []).filter(passesFilters) };
+      }).filter(function (day) { return day.items.length; });
     }
     function metaText(item) {
       const parts = [];
@@ -238,16 +290,18 @@ func calendarPageHTML() string {
     }
     function renderCard(item, showDate) {
       const app = arrApp(item);
-      const img = item.poster_url
-        ? '<img src="' + esc(item.poster_url) + '" alt="" loading="lazy" />'
+      const psrc = posterSrc(item);
+      const img = psrc
+        ? '<img src="' + esc(psrc) + '" alt="" loading="lazy" />'
         : '<img alt="" />';
       const href = item.arr_url || '#';
       const dateLine = showDate && item.air_date ? '<div class="meta">' + esc(item.air_date) + '</div>' : '';
       const tag = item.arr_url ? 'a' : 'article';
       const extra = item.arr_url ? ' href="' + esc(href) + '" target="_blank" rel="noopener noreferrer"' : '';
       const meta = metaText(item);
+      const timeLine = item.air_time_local ? esc(item.air_time_local) + ' · ' : '';
       const metaLine = '<div class="meta"><span class="badge badge-kind">' + esc(item.kind) + '</span>' +
-        statusBadge(item) + (meta ? esc(meta) + ' · ' : '') + sourceLabel(item) + '</div>';
+        statusBadge(item) + (meta ? esc(meta) + ' · ' : timeLine) + sourceLabel(item) + '</div>';
       return '<' + tag + ' class="card app-' + esc(app) + '"' + extra + '>' + img +
         '<div><div class="card-title-row title">' + arrIconSVG(app) + '<span>' + esc(item.title) + '</span></div>' +
         dateLine + metaLine + '</div></' + tag + '>';
@@ -399,7 +453,7 @@ func calendarPageHTML() string {
             return '<div class="err"><strong>' + esc(e.source) + '</strong>: ' + esc(e.message) + '</div>';
           }).join('');
         }
-        lastEvents = data.events || [];
+        lastEvents = filterEvents(data.events || []);
         renderView(currentView);
         if (currentView === 'calendar' && !lastEvents.length) {
           document.getElementById('calendar').innerHTML = '<p class="empty">Nothing airing this month in Sonarr or Radarr.</p>';
@@ -421,6 +475,77 @@ func calendarPageHTML() string {
       if (son) son.innerHTML = arrIconSVG('sonarr') + ' Sonarr (TV)';
       if (rad) rad.innerHTML = arrIconSVG('radarr') + ' Radarr (Movies)';
     })();
+    function setTab(name) {
+      document.querySelectorAll('.tabs button').forEach(function (b) {
+        b.classList.toggle('active', b.getAttribute('data-tab') === name);
+      });
+      document.getElementById('toolbar-calendar').style.display = name === 'calendar' ? '' : 'none';
+      const cal = document.getElementById('calendar');
+      if (name === 'calendar') {
+        loadData();
+        return;
+      }
+      const urls = { downloads: 'api/queue', wanted: 'api/wanted', health: 'api/health', prowlarr: 'api/prowlarr', digest: 'api/digest' };
+      const url = urls[name];
+      cal.innerHTML = '<p class="empty">Loading…</p>';
+      fetch(url, { credentials: 'same-origin' }).then(function (res) { return res.json(); }).then(function (data) {
+        if (name === 'health') {
+          cal.innerHTML = (data.reports || []).map(function (r) {
+            const cls = r.ok ? 'health-ok' : 'health-bad';
+            const issues = (r.issues || []).map(function (i) { return '<li>' + esc(i.message || i.type) + '</li>'; }).join('');
+            return '<section class="day"><h2 class="' + cls + '">' + esc(r.source) + '</h2>' +
+              (r.error ? '<div class="err">' + esc(r.error) + '</div>' : '') +
+              (issues ? '<ul>' + issues + '</ul>' : '<p class="empty">No issues</p>') + '</section>';
+          }).join('') || '<p class="empty">No health data</p>';
+          return;
+        }
+        if (name === 'downloads') {
+          cal.innerHTML = (data.records || []).map(function (r) {
+            return '<article class="card"><div><div class="title">' + esc(r.title) + '</div><div class="meta">' +
+              esc(r.source || '') + ' · ' + esc(r.status || '') + ' · ' + Math.round(r.size ? ((r.size - (r.sizeleft||0))/r.size)*100 : 0) + '%</div></div></article>';
+          }).join('') || '<p class="empty">Queue is empty</p>';
+          return;
+        }
+        if (name === 'wanted') {
+          cal.innerHTML = (data.items || []).map(function (it) {
+            return '<article class="card"><div class="title">' + esc(it.series_title || it.title) + '</div><div class="meta">' +
+              esc(it.source || '') + '</div></article>';
+          }).join('') || '<p class="empty">Nothing missing</p>';
+          return;
+        }
+        if (name === 'prowlarr') {
+          cal.innerHTML = '<pre class="meta">' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+          return;
+        }
+        if (name === 'digest') {
+          const today = (data.today || []).map(function (it) { return renderCard(it, false); }).join('');
+          const week = (data.this_week || []).map(function (it) { return renderCard(it, true); }).join('');
+          cal.innerHTML = '<section class="day"><h2>Today</h2>' + (today || '<p class="empty">Nothing today</p>') + '</section>' +
+            '<section class="day"><h2>This week</h2>' + (week || '<p class="empty">Nothing this week</p>') + '</section>';
+        }
+      }).catch(function () { cal.innerHTML = '<p class="empty">Failed to load</p>'; });
+    }
+    document.querySelectorAll('.tabs button').forEach(function (btn) {
+      btn.addEventListener('click', function () { setTab(btn.getAttribute('data-tab')); });
+    });
+    document.querySelectorAll('#filter-bar button').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const f = btn.getAttribute('data-filter');
+        const v = btn.getAttribute('data-value');
+        if (f === 'kind') {
+          filters.kind = v;
+          document.querySelectorAll('#filter-bar button[data-filter="kind"]').forEach(function (b) {
+            b.classList.toggle('active', b === btn);
+          });
+        } else {
+          filters.status = filters.status === v ? null : v;
+          document.querySelectorAll('#filter-bar button[data-filter="status"]').forEach(function (b) {
+            b.classList.toggle('active', b === btn && filters.status === v);
+          });
+        }
+        renderView(currentView);
+      });
+    });
     document.getElementById('view-calendar').addEventListener('click', function () { setView('calendar'); });
     document.getElementById('view-list').addEventListener('click', function () { setView('list'); });
     document.getElementById('month-prev').addEventListener('click', function () { shiftMonth(-1); });

@@ -1,30 +1,29 @@
 package arr
 
-import (
-	"strconv"
-	"strings"
-)
+import "strings"
 
-// SonarrSeriesURL opens the series in the Sonarr web UI.
-func SonarrSeriesURL(baseURL, titleSlug string, seriesID int) string {
-	base := strings.TrimRight(baseURL, "/")
-	if titleSlug != "" {
-		return base + "/series/" + titleSlug
-	}
-	if seriesID > 0 {
-		return base + "/series/" + strconv.Itoa(seriesID)
-	}
-	return base + "/series"
+func trimURL(base string) string {
+	return strings.TrimRight(base, "/")
 }
 
-// RadarrMovieURL opens the movie in the Radarr web UI.
-func RadarrMovieURL(baseURL, titleSlug string, movieID int) string {
-	base := strings.TrimRight(baseURL, "/")
-	if titleSlug != "" {
-		return base + "/movie/" + titleSlug
+// SonarrSeriesURL builds a UI deep link.
+func SonarrSeriesURL(base, slug string, id int) string {
+	if slug != "" {
+		return trimURL(base) + "/series/" + slug
 	}
-	if movieID > 0 {
-		return base + "/movie/" + strconv.Itoa(movieID)
+	return trimURL(base) + "/series/" + itoa(id)
+}
+
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
 	}
-	return base + "/movie"
+	var b [20]byte
+	i := len(b)
+	for n > 0 {
+		i--
+		b[i] = byte('0' + n%10)
+		n /= 10
+	}
+	return string(b[i:])
 }

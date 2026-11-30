@@ -1,6 +1,7 @@
 {
   "plugin_id": "siloarr.arr",
-  "version": "0.1.0",
+  "version": "0.2.0",
+  "stay_running": true,
   "checksum": "__CHECKSUM__",
   "silo_api_version": "v1",
   "category": "Media",
@@ -12,12 +13,12 @@
     "summary": "Show upcoming TV episodes and movies from Sonarr and Radarr inside Silo.",
     "description_markdown": "Connects to Sonarr and Radarr with API keys and aggregates their release calendars into a single view under **Apps**. Silo’s built-in library calendar is unchanged; **Siloarr** shows everything your *arr instances are tracking.",
     "setup_markdown": "1. Install the plugin binary for your server OS.\n2. Open plugin settings and enter each Sonarr/Radarr base URL and API key (Settings → General in each app).\n3. Enable the services you use and set how many days ahead to show.\n4. Use **Check Connection**, then open **Apps → Siloarr** in the Silo UI.",
-    "homepage_url": "https://github.com/codenamefez/siloarr",
-    "source_url": "https://github.com/codenamefez/siloarr",
-    "support_url": "https://github.com/codenamefez/siloarr/issues",
-    "changelog_url": "https://github.com/codenamefez/siloarr/releases",
-    "publisher_name": "codenamefez",
-    "publisher_url": "https://github.com/codenamefez",
+    "homepage_url": "https://github.com/codenamecreate/siloarr",
+    "source_url": "https://github.com/codenamecreate/siloarr",
+    "support_url": "https://github.com/codenamecreate/siloarr/issues",
+    "changelog_url": "https://github.com/codenamecreate/siloarr/releases",
+    "publisher_name": "codenamecreate",
+    "publisher_url": "https://github.com/codenamecreate",
     "license_spdx": "MIT"
   },
   "supported_platforms": [
@@ -31,6 +32,16 @@
       "id": "calendar",
       "display_name": "Siloarr",
       "description": "User-facing calendar and list views backed by Sonarr and Radarr."
+    },
+    {
+      "type": "scheduled_task.v1",
+      "id": "digest",
+      "display_name": "Refresh digest cache",
+      "description": "Warm the airing today/this week digest and refresh short-lived API caches.",
+      "default_trigger": {
+        "type": "interval",
+        "interval_ms": 300000
+      }
     }
   ],
   "global_config_schema": [
@@ -130,7 +141,7 @@
     {
       "key": "options",
       "title": "Calendar options",
-      "json_schema": "{\"type\":\"object\",\"properties\":{\"horizon_days\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":90},\"include_unmonitored\":{\"type\":\"boolean\"}},\"additionalProperties\":false}",
+      "json_schema": "{\"type\":\"object\",\"properties\":{\"horizon_days\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":90},\"include_unmonitored\":{\"type\":\"boolean\"},\"cache_ttl_seconds\":{\"type\":\"integer\",\"minimum\":30,\"maximum\":3600}},\"additionalProperties\":false}",
       "admin_form": {
         "submit_label": "Save",
         "fields": [
@@ -148,18 +159,89 @@
             "description": "Pass unmonitored=true to the *arr calendar APIs.",
             "control": "ADMIN_FORM_CONTROL_SWITCH",
             "default_value": false
+          },
+          {
+            "key": "cache_ttl_seconds",
+            "label": "Cache TTL (seconds)",
+            "description": "Short-lived cache for calendar, queue, health, and wanted responses.",
+            "control": "ADMIN_FORM_CONTROL_NUMBER",
+            "default_value": 120,
+            "validation": { "has_min": true, "min": 30, "has_max": true, "max": 3600 }
           }
+        ]
+      }
+    },
+    {
+      "key": "sonarr_extra",
+      "title": "Additional Sonarr instances",
+      "json_schema": "{\"type\":\"object\",\"properties\":{\"instances\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"enabled\":{\"type\":\"boolean\"},\"display_name\":{\"type\":\"string\"},\"base_url\":{\"type\":\"string\"},\"api_key\":{\"type\":\"string\"}},\"additionalProperties\":false}}},\"additionalProperties\":false}",
+      "admin_form": {
+        "submit_label": "Save",
+        "fields": [
+          {
+            "key": "instances",
+            "label": "Extra instances (JSON)",
+            "description": "Optional array for a second Sonarr (e.g. 4K). Example: [{\"enabled\":true,\"display_name\":\"Sonarr 4K\",\"base_url\":\"http://sonarr4k:8989\",\"api_key\":\"…\"}]",
+            "control": "ADMIN_FORM_CONTROL_TEXTAREA",
+            "default_value": "[]"
+          }
+        ]
+      }
+    },
+    {
+      "key": "radarr_extra",
+      "title": "Additional Radarr instances",
+      "json_schema": "{\"type\":\"object\",\"properties\":{\"instances\":{\"type\":\"array\"}},\"additionalProperties\":false}",
+      "admin_form": {
+        "submit_label": "Save",
+        "fields": [
+          {
+            "key": "instances",
+            "label": "Extra instances (JSON)",
+            "description": "Optional array for additional Radarr instances.",
+            "control": "ADMIN_FORM_CONTROL_TEXTAREA",
+            "default_value": "[]"
+          }
+        ]
+      }
+    },
+    {
+      "key": "prowlarr",
+      "title": "Prowlarr",
+      "json_schema": "{\"type\":\"object\",\"properties\":{\"enabled\":{\"type\":\"boolean\"},\"display_name\":{\"type\":\"string\"},\"base_url\":{\"type\":\"string\"},\"api_key\":{\"type\":\"string\"}},\"additionalProperties\":false}",
+      "admin_form": {
+        "submit_label": "Save",
+        "sections": [{ "key": "prowlarr", "title": "Prowlarr", "field_keys": ["enabled", "display_name", "base_url", "api_key"] }],
+        "fields": [
+          { "key": "enabled", "label": "Enable Prowlarr", "control": "ADMIN_FORM_CONTROL_SWITCH", "default_value": false },
+          { "key": "display_name", "label": "Display name", "control": "ADMIN_FORM_CONTROL_TEXT", "default_value": "Prowlarr", "show_when": [{ "field": "enabled", "equals": ["true"] }] },
+          { "key": "base_url", "label": "Base URL", "control": "ADMIN_FORM_CONTROL_TEXT", "required": true, "show_when": [{ "field": "enabled", "equals": ["true"] }] },
+          { "key": "api_key", "label": "API key", "control": "ADMIN_FORM_CONTROL_PASSWORD", "secret": true, "required": true, "show_when": [{ "field": "enabled", "equals": ["true"] }] }
+        ]
+      }
+    },
+    {
+      "key": "webhook",
+      "title": "Webhook refresh",
+      "json_schema": "{\"type\":\"object\",\"properties\":{\"enabled\":{\"type\":\"boolean\"},\"secret\":{\"type\":\"string\"}},\"additionalProperties\":false}",
+      "admin_form": {
+        "submit_label": "Save",
+        "fields": [
+          { "key": "enabled", "label": "Enable webhook", "description": "Optional Sonarr/Radarr/Prowlarr Connect webhook target to flush caches (does not trigger library scans).", "control": "ADMIN_FORM_CONTROL_SWITCH", "default_value": false },
+          { "key": "secret", "label": "Shared secret", "description": "Send header X-Siloarr-Webhook-Secret on POST /api/webhook/refresh", "control": "ADMIN_FORM_CONTROL_PASSWORD", "secret": true, "show_when": [{ "field": "enabled", "equals": ["true"] }] }
         ]
       }
     }
   ],
   "http_routes": [
-    {
-      "id": "calendar-api",
-      "method": "GET",
-      "path": "/api/calendar",
-      "access": "authenticated"
-    },
+    { "id": "calendar-api", "method": "GET", "path": "/api/calendar", "access": "authenticated" },
+    { "id": "queue-api", "method": "GET", "path": "/api/queue", "access": "authenticated" },
+    { "id": "wanted-api", "method": "GET", "path": "/api/wanted", "access": "authenticated" },
+    { "id": "health-api", "method": "GET", "path": "/api/health", "access": "authenticated" },
+    { "id": "prowlarr-api", "method": "GET", "path": "/api/prowlarr", "access": "authenticated" },
+    { "id": "digest-api", "method": "GET", "path": "/api/digest", "access": "authenticated" },
+    { "id": "mediacover-api", "method": "GET", "path": "/api/mediacover/*", "access": "authenticated" },
+    { "id": "webhook-api", "method": "POST", "path": "/api/webhook/refresh", "access": "authenticated" },
     {
       "id": "calendar-page",
       "method": "GET",

@@ -125,7 +125,8 @@ Delivery is **at-least-once**, **unordered**, with retries; consumers must dedup
 | `http_routes.v1` | Calendar page + `/api/calendar` |
 | `global_config_schema` + `Configure` | Sonarr, Radarr, options |
 | `configuration_check` + `ConfigurationChecks` | Ping `system/status` |
-| `RuntimeHost` | **Not wired** (`runtimedefault` not embedded) |
+| `RuntimeHost` | **Wired** via SDK `BindHostBroker` (`CheckMediaPresence`, `GetHostInfo`, instance state for digest) |
+| `scheduled_task.v1` | Digest cache refresh (5 min default) |
 
 ---
 

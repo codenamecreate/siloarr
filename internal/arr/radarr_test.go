@@ -7,18 +7,22 @@ import (
 	"testing"
 	"time"
 
-	"github.com/codenamefez/siloarr/internal/config"
+	"github.com/codenamecreate/siloarr/internal/config"
 )
 
 func TestRadarrFetchCalendar(t *testing.T) {
-	air := time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC)
+	cinema := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	digital := time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`[{
+			"id": 9,
 			"title": "Example Movie",
-			"digitalRelease": "` + air.Format(time.RFC3339Nano) + `",
+			"digitalRelease": "` + digital.Format(time.RFC3339Nano) + `",
+			"inCinemas": "` + cinema.Format(time.RFC3339Nano) + `",
 			"hasFile": true,
 			"monitored": true,
+			"tmdbId": 99,
 			"images": []
 		}]`))
 	}))
@@ -32,13 +36,14 @@ func TestRadarrFetchCalendar(t *testing.T) {
 			DisplayName: "Movies",
 			BaseURL:     srv.URL,
 			APIKey:      "key",
+			ID:          "radarr-0",
 		},
 	}
-	items, err := src.FetchCalendar(context.Background(), air.Add(-time.Hour), air.Add(time.Hour), false)
+	items, err := src.FetchCalendar(context.Background(), cinema.Add(-time.Hour), digital.Add(time.Hour), false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(items) != 1 || items[0].Kind != "movie" {
-		t.Fatalf("items: %+v", items)
+	if len(items) != 2 {
+		t.Fatalf("expected 2 items, got %+v", items)
 	}
 }

@@ -1,4 +1,4 @@
-module github.com/codenamefez/siloarr
+module github.com/codenamecreate/siloarr
 
 go 1.26.0
 
