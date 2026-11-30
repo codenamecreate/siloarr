@@ -6,7 +6,7 @@ type QueueRecord struct {
 	Title         string  `json:"title"`
 	Status        string  `json:"status"`
 	Size          float64 `json:"size"`
-	SizeLeft      float64 `json:"sizeleft"`
+	SizeLeft      float64 `json:"sizeLeft"`
 	TimeLeft      string  `json:"timeleft"`
 	EstimatedTime string  `json:"estimatedCompletionTime"`
 	SeriesID      int     `json:"seriesId"`
