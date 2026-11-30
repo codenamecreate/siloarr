@@ -1,0 +1,51 @@
+name: Bug report
+description: Something is broken in the siloarr plugin
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Include versions and what you expected vs what happened.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Steps to reproduce, error messages, screenshots if helpful
+    validations:
+      required: true
+  - type: input
+    id: silo
+    attributes:
+      label: Silo Server version
+      placeholder: e.g. Docker image tag or release
+    validations:
+      required: false
+  - type: input
+    id: plugin
+    attributes:
+      label: siloarr binary
+      description: GitHub Actions artifact, release tag, or local build (OS/arch)
+      placeholder: e.g. plugin-linux-amd64 from release v0.1.1
+    validations:
+      required: false
+  - type: dropdown
+    id: arr
+    attributes:
+      label: Connected apps
+      multiple: true
+      options:
+        - Sonarr
+        - Radarr
+        - Both
+        - Neither / settings only
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or API errors
+      description: Plugin page errors, JSON `errors` array from `/api/calendar`, or Silo logs
+      render: shell
+    validations:
+      required: false

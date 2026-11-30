@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Silo Server
+    url: https://github.com/Silo-Server/silo-server
+    about: Questions about Silo itself (not this plugin)

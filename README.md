@@ -126,6 +126,8 @@ make test
 go vet ./...
 ```
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for pull requests and maintainer review.
+
 ## Extending
 
 See [docs/architecture.md](docs/architecture.md) for adding Lidarr (or other *arr apps) and in-repo structure. For **what Silo plugins can and cannot do** (calendar, watchlist, RuntimeHost, other capabilities), see [docs/sdk-capabilities.md](docs/sdk-capabilities.md).
