@@ -101,11 +101,16 @@ func (c *Client) GetCalendar(ctx context.Context, baseURL, apiKey string, apiPre
 	q := endpoint.Query()
 	q.Set("start", start.UTC().Format(time.RFC3339))
 	q.Set("end", end.UTC().Format(time.RFC3339))
-	q.Set("unmonitored", fmt.Sprintf("%t", includeUnmonitored))
-	if includeSeries {
-		if sonarrV5 {
-			q.Set("includeSubresources", "true")
-		} else {
+	if sonarrV5 {
+		q.Set("includeUnmonitored", fmt.Sprintf("%t", includeUnmonitored))
+		if includeSeries {
+			// v5: includeSubresources is an array of CalendarSubresource enum values, not a boolean.
+			q.Add("includeSubresources", "series")
+			q.Add("includeSubresources", "images")
+		}
+	} else {
+		q.Set("unmonitored", fmt.Sprintf("%t", includeUnmonitored))
+		if includeSeries {
 			q.Set("includeSeries", "true")
 		}
 	}
