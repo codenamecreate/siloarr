@@ -2,13 +2,16 @@ package calendar
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"sync"
 	"time"
 
-	"github.com/codenamefez/siloarr/internal/arr"
-	"github.com/codenamefez/siloarr/internal/config"
+	"github.com/codenamecreate/siloarr/internal/arr"
+	"github.com/codenamecreate/siloarr/internal/cache"
+	"github.com/codenamecreate/siloarr/internal/config"
+	"github.com/codenamecreate/siloarr/internal/host"
 )
 
 // Day groups items on one calendar date (YYYY-MM-DD).
@@ -19,7 +22,7 @@ type Day struct {
 
 // Result is the merged calendar across all enabled sources.
 type Result struct {
-	Events []Day            `json:"events"`
+	Events []Day             `json:"events"`
 	Errors []arr.SourceError `json:"errors,omitempty"`
 }
 
@@ -27,11 +30,22 @@ type Result struct {
 type Service struct {
 	Store  *config.Store
 	Client *arr.Client
+	Cache  *cache.Store
 }
 
 // Fetch loads and merges items between start and end inclusive (by air date).
 func (s *Service) Fetch(ctx context.Context, start, end time.Time) Result {
 	settings := s.Store.Get()
+	cacheKey := fmt.Sprintf("cal:%s:%s", start.Format("2006-01-02"), end.Format("2006-01-02"))
+	if s.Cache != nil {
+		if data, ok := s.Cache.Get(cacheKey); ok {
+			var res Result
+			if jsonUnmarshal(data, &res) == nil {
+				return res
+			}
+		}
+	}
+
 	sources := arr.Registry(settings, s.Client)
 
 	var (
@@ -60,6 +74,9 @@ func (s *Service) Fetch(ctx context.Context, start, end time.Time) Result {
 	}
 	wg.Wait()
 
+	items, _ = host.EnrichPresence(ctx, items)
+	s.applyQueueProgress(ctx, settings, &items)
+
 	sort.Slice(items, func(i, j int) bool {
 		if items[i].AirAt.Equal(items[j].AirAt) {
 			return items[i].Title < items[j].Title
@@ -67,10 +84,77 @@ func (s *Service) Fetch(ctx context.Context, start, end time.Time) Result {
 		return items[i].AirAt.Before(items[j].AirAt)
 	})
 
-	return Result{
+	res := Result{
 		Events: groupByDate(items, start, end),
 		Errors: errors,
 	}
+	if s.Cache != nil {
+		_ = s.Cache.PutJSON(cacheKey, res)
+	}
+	return res
+}
+
+func (s *Service) applyQueueProgress(ctx context.Context, settings config.Settings, items *[]arr.Item) {
+	queueIndex := map[string]arr.QueueRecord{}
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	for _, src := range arr.ExtendedRegistry(settings, s.Client) {
+		wg.Add(1)
+		go func(ext arr.ExtendedSource) {
+			defer wg.Done()
+			recs, err := ext.FetchQueue(ctx)
+			if err != nil {
+				return
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			for _, rec := range recs {
+				key := queueKey(rec)
+				if key == "" {
+					continue
+				}
+				queueIndex[key] = rec
+			}
+		}(src)
+	}
+	wg.Wait()
+
+	for i := range *items {
+		key := itemQueueKey((*items)[i])
+		if key == "" {
+			continue
+		}
+		if rec, ok := queueIndex[key]; ok && rec.IsDownloading() {
+			(*items)[i].Downloading = true
+			(*items)[i].DownloadPct = rec.ProgressPercent()
+			(*items)[i].Status = arr.StatusDownloading
+		}
+	}
+}
+
+func queueKey(rec arr.QueueRecord) string {
+	switch {
+	case rec.EpisodeID > 0:
+		return fmt.Sprintf("sonarr:%s:ep:%d", rec.InstanceID, rec.EpisodeID)
+	case rec.MovieID > 0:
+		return fmt.Sprintf("radarr:%s:mv:%d", rec.InstanceID, rec.MovieID)
+	default:
+		return ""
+	}
+}
+
+func itemQueueKey(it arr.Item) string {
+	switch it.Kind {
+	case "episode":
+		if it.EpisodeID > 0 {
+			return fmt.Sprintf("sonarr:%s:ep:%d", it.InstanceID, it.EpisodeID)
+		}
+	case "movie":
+		if it.MovieID > 0 {
+			return fmt.Sprintf("radarr:%s:mv:%d", it.InstanceID, it.MovieID)
+		}
+	}
+	return ""
 }
 
 func groupByDate(items []arr.Item, start, end time.Time) []Day {
@@ -103,6 +187,7 @@ func groupByDate(items []arr.Item, start, end time.Time) []Day {
 }
 
 // WindowFromSettings returns [start, end] for the configured horizon (UTC dates).
+// The last day is inclusive through 23:59:59 UTC.
 func WindowFromSettings(settings config.Settings, now time.Time) (time.Time, time.Time) {
 	if now.IsZero() {
 		now = time.Now().UTC()
@@ -112,7 +197,8 @@ func WindowFromSettings(settings config.Settings, now time.Time) (time.Time, tim
 	if days <= 0 {
 		days = config.DefaultSettings().Options.HorizonDays
 	}
-	end := start.AddDate(0, 0, days)
+	lastDay := start.AddDate(0, 0, days-1)
+	end := time.Date(lastDay.Year(), lastDay.Month(), lastDay.Day(), 23, 59, 59, 0, time.UTC)
 	return start, end
 }
 
@@ -144,4 +230,8 @@ func ParseDateRange(startStr, endStr string, settings config.Settings) (time.Tim
 		return time.Time{}, time.Time{}, fmt.Errorf("date range cannot exceed 90 days")
 	}
 	return start, end, nil
+}
+
+func jsonUnmarshal(data []byte, dest any) error {
+	return json.Unmarshal(data, dest)
 }

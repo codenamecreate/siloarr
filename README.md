@@ -6,12 +6,20 @@ Silo’s main library calendar only reflects metadata already in your catalog. T
 
 ## Features
 
-- Sonarr and Radarr support with per-instance URL, display name, and API key
-- Configurable horizon (1–90 days) and optional unmonitored titles
-- Partial failure: one down instance does not hide the other
-- Monthly calendar grid or day-grouped list view, status badges, and links into Sonarr/Radarr
-- Admin **Check Connection** (`/api/v3/system/status`)
-- Extensible `arr.Source` registry for more *arr apps later
+- **Sonarr & Radarr** — one or more instances each (legacy single-instance config still works; add extras via **Additional Sonarr/Radarr instances** JSON)
+- **Sonarr v5** — auto-detects version and uses `/api/v5` when appropriate
+- **Calendar** — TV uses local `airDate` for grouping and shows local air time from `airDateUtc`; movies appear on each in-range release date (cinema / digital / physical)
+- **Filters** — TV vs movies; downloaded / missing / downloading / unmonitored
+- **Silo library badges** — `RuntimeHost.CheckMediaPresence` (TMDB ids, batched) plus deep links via `GetHostInfo`
+- **Downloads** — read-only queue from Sonarr/Radarr; calendar rows show downloading status when matched
+- **Missing** — monitored items from `/wanted/missing`
+- **Health** — Sonarr, Radarr, and optional Prowlarr `/health`
+- **Prowlarr** — read-only dashboard (indexers, status, stats, applications, health); no indexer search
+- **Posters** — authenticated `/api/mediacover/...` proxy for relative cover URLs (API keys stay server-side)
+- **Digest** — “airing today / this week” via `scheduled_task.v1` + `/api/digest` (cached)
+- **Webhook** — optional `POST /api/webhook/refresh` (shared secret) for Connect apps to flush caches (separate from Silo autoscan)
+- Admin **Check Connection** validates `system/status` (`appName`, version, wrong-app detection)
+- Partial failure: one down instance does not hide the others
 
 ## Requirements
 
@@ -68,7 +76,28 @@ Inspect the manifest (checksum is computed from the binary you built):
    - Paste API keys
    - Adjust **Days ahead** and **Include unmonitored** as needed
 3. Click **Check Connection**
-4. In the Silo UI, open **Apps → Siloarr**
+4. (Optional) Enable **Prowlarr**, additional Sonarr/Radarr instances, webhook refresh, and cache TTL
+5. In the Silo UI, open **Apps → Siloarr**
+
+### Multiple Sonarr / Radarr instances
+
+Keep the primary instance under **Sonarr** / **Radarr**. Add more in **Additional Sonarr instances** / **Additional Radarr instances** as a JSON array, for example:
+
+```json
+[{"enabled":true,"display_name":"Sonarr 4K","base_url":"http://sonarr4k:8989","api_key":"…"}]
+```
+
+Each instance label appears on calendar rows.
+
+### Webhook cache refresh (optional)
+
+Enable **Webhook refresh**, set a shared secret, then point a Sonarr/Radarr/Prowlarr Connect script at:
+
+`POST /api/v1/plugins/{installation_id}/api/webhook/refresh`
+
+Header: `X-Siloarr-Webhook-Secret: <secret>`
+
+This invalidates short-lived caches only; it does **not** trigger Silo library scans.
 
 ## JSON API
 

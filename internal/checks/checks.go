@@ -7,8 +7,8 @@ import (
 
 	pluginv1 "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1"
 
-	"github.com/codenamefez/siloarr/internal/arr"
-	"github.com/codenamefez/siloarr/internal/config"
+	"github.com/codenamecreate/siloarr/internal/arr"
+	"github.com/codenamecreate/siloarr/internal/config"
 )
 
 // Server implements ConfigurationChecks for the Silo admin UI.
@@ -26,18 +26,26 @@ func (s *Server) TestConfiguration(ctx context.Context, req *pluginv1.TestConfig
 	}
 
 	var problems []string
-	if settings.Sonarr.Enabled {
-		if err := validateInstance(ctx, s.Client, settings.Sonarr, "Sonarr"); err != nil {
-			problems = append(problems, err.Error())
+	for _, inst := range settings.SonarrSources() {
+		if err := validateInstance(ctx, s.Client, inst, "sonarr", "Sonarr"); err != nil {
+			problems = append(problems, fmt.Sprintf("%s: %v", inst.DisplayName, err))
 		}
 	}
-	if settings.Radarr.Enabled {
-		if err := validateInstance(ctx, s.Client, settings.Radarr, "Radarr"); err != nil {
-			problems = append(problems, err.Error())
+	for _, inst := range settings.RadarrSources() {
+		if err := validateInstance(ctx, s.Client, inst, "radarr", "Radarr"); err != nil {
+			problems = append(problems, fmt.Sprintf("%s: %v", inst.DisplayName, err))
 		}
 	}
-	if !settings.Sonarr.Enabled && !settings.Radarr.Enabled {
-		problems = append(problems, "enable Sonarr and/or Radarr")
+	if settings.Prowlarr.Enabled && strings.TrimSpace(settings.Prowlarr.BaseURL) != "" {
+		if err := validateInstance(ctx, s.Client, config.Instance{
+			BaseURL: settings.Prowlarr.BaseURL,
+			APIKey:  settings.Prowlarr.APIKey,
+		}, "prowlarr", "Prowlarr"); err != nil {
+			problems = append(problems, fmt.Sprintf("Prowlarr: %v", err))
+		}
+	}
+	if len(settings.SonarrSources()) == 0 && len(settings.RadarrSources()) == 0 {
+		problems = append(problems, "enable at least one Sonarr or Radarr instance")
 	}
 
 	if len(problems) > 0 {
@@ -46,18 +54,16 @@ func (s *Server) TestConfiguration(ctx context.Context, req *pluginv1.TestConfig
 			Message: strings.Join(problems, "; "),
 		}, nil
 	}
-	return &pluginv1.TestConfigurationResponse{Ok: true}, nil
+	return &pluginv1.TestConfigurationResponse{Ok: true, Message: "All configured *arr endpoints responded with matching system/status."}, nil
 }
 
-func validateInstance(ctx context.Context, client *arr.Client, inst config.Instance, label string) error {
+func validateInstance(ctx context.Context, client *arr.Client, inst config.Instance, app, label string) error {
 	if strings.TrimSpace(inst.BaseURL) == "" {
 		return fmt.Errorf("%s: base URL is required", label)
 	}
 	if strings.TrimSpace(inst.APIKey) == "" {
 		return fmt.Errorf("%s: API key is required", label)
 	}
-	if err := client.Ping(ctx, inst.BaseURL, inst.APIKey); err != nil {
-		return fmt.Errorf("%s: %v", label, err)
-	}
-	return nil
+	_, err := client.Ping(ctx, inst.BaseURL, inst.APIKey, app)
+	return err
 }
